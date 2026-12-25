@@ -1,0 +1,289 @@
+import json
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from flask import abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user
+from sqlalchemy.orm import aliased
+
+from ...extensions import db
+from ...i18n import t
+from ...models import AuditLog, Service, ServiceRequest, User
+from ...security import roles_required
+from ...services.audit_service import log_audit
+from ...services.notification_service import notify, request_link
+from ...services.request_service import (
+    ALL_STATUSES,
+    allowed_statuses,
+    archive_request_for_staff,
+    build_intake_payload,
+    can_transition,
+    is_hidden_from_staff,
+    staff_hidden_subquery,
+)
+from . import staff_bp
+
+
+@staff_bp.route("/queue")
+@roles_required("staff", "admin")
+def queue():
+    brand = request.args.get("brand", "").strip()
+    status = request.args.get("status", "").strip()
+    q = (request.args.get("q") or "").strip().lower()
+    sort = (request.args.get("sort") or "newest").strip()
+    page = request.args.get("page", 1, type=int) or 1
+
+    query = ServiceRequest.query.join(Service)
+    # Requests removed by staff are hidden from the staff queue only;
+    # the client's copy remains untouched.
+    query = query.filter(~ServiceRequest.id.in_(staff_hidden_subquery()))
+    if brand in ("ALTO_APPLICATIONS", "ALGRAPHICS"):
+        query = query.filter(Service.brand == brand)
+    if status in ALL_STATUSES:
+        query = query.filter(ServiceRequest.status == status)
+
+    items = query.order_by(ServiceRequest.created_at.desc(), ServiceRequest.id.desc()).all()
+    if q:
+        items = [
+            r for r in items
+            if q in r.reference_code.lower()
+            or q in r.client.full_name.lower()
+            or q in r.client.email.lower()
+            or q in r.service.name.lower()
+            or q in r.service.brand.lower()
+            or q in (r.intake_payload or {}).get("summary", "").lower()
+        ]
+
+    if sort == "due_soon":
+        items.sort(key=lambda r: (r.due_date is None, r.due_date, r.created_at))
+    elif sort == "oldest":
+        items.sort(key=lambda r: (r.created_at, r.id))
+    elif sort == "fee_high":
+        items.sort(key=lambda r: (r.quoted_price_tzs or 0), reverse=True)
+
+    total = len(items)
+    pages = max(1, (total + 15 - 1) // 15)
+    page = max(1, min(page, pages))
+    start = (page - 1) * 15
+    items = items[start:start + 15]
+    return render_template(
+        "staff/queue.html",
+        items=items,
+        brand=brand,
+        status=status,
+        q=q,
+        sort=sort,
+        page=page,
+        pages=pages,
+        total_filtered=total,
+    )
+
+
+@staff_bp.route("/requests/<int:request_id>/update", methods=["POST"])
+@roles_required("staff", "admin")
+def update_request(request_id: int):
+    req_obj = db.session.get(ServiceRequest, request_id)
+    if not req_obj or is_hidden_from_staff(req_obj.id):
+        abort(404)
+
+    next_status = (request.form.get("status") or "").strip()
+    staff_notes = (request.form.get("staff_notes") or "").strip() or None
+    old_status = req_obj.status
+
+    if next_status and not can_transition(old_status, next_status):
+        flash(t("msg_invalid_transition", old_status=old_status, next_status=next_status), "error")
+        return redirect(url_for("staff.queue"))
+
+    if next_status:
+        req_obj.status = next_status
+    req_obj.staff_notes = staff_notes
+    req_obj.assigned_staff_id = current_user.id
+
+    log_audit(
+        "request.updated",
+        actor_id=current_user.id,
+        request_id=req_obj.id,
+        old_status=old_status,
+        new_status=req_obj.status,
+    )
+    if req_obj.status != old_status:
+        notify(
+            [req_obj.client_id],
+            "@notif_status_changed",
+            ref=req_obj.reference_code,
+            status="@status:" + req_obj.status,
+            link=request_link(req_obj.id),
+            request_id=req_obj.id,
+        )
+    db.session.commit()
+    flash(t("msg_queue_updated", ref=req_obj.reference_code, status=t("status_" + req_obj.status)), "success")
+    return redirect(url_for("staff.queue"))
+
+
+@staff_bp.route("/requests/<int:request_id>/edit", methods=["GET", "POST"])
+@roles_required("staff", "admin")
+def edit_request(request_id: int):
+    req_obj = db.session.get(ServiceRequest, request_id)
+    if not req_obj or is_hidden_from_staff(req_obj.id):
+        abort(404)
+
+    services = (
+        Service.query.filter(
+            (Service.is_active.is_(True)) | (Service.id == req_obj.service_id)
+        )
+        .order_by(Service.brand, Service.name)
+        .all()
+    )
+    payload = req_obj.intake_payload or {}
+    statuses = allowed_statuses(req_obj.status)
+
+    def render_edit(status_code: int = 200, form_data: dict | None = None):
+        return render_template(
+            "staff/edit_request.html",
+            req_obj=req_obj,
+            services=services,
+            payload=form_data if form_data is not None else payload,
+            statuses=statuses,
+            all_statuses=ALL_STATUSES,
+        ), status_code
+
+    if request.method == "POST":
+        service_id = request.form.get("service_id", type=int)
+        service = db.session.get(Service, service_id) if service_id else None
+        if not service or (not service.is_active and service.id != req_obj.service_id):
+            flash(t("msg_select_valid_service"), "error")
+            return render_edit(400, build_intake_payload(req_obj.service, request.form))
+
+        new_payload = build_intake_payload(service, request.form)
+        if not new_payload["summary"]:
+            flash(t("msg_summary_required"), "error")
+            return render_edit(400, new_payload)
+
+        next_status = (request.form.get("status") or req_obj.status).strip()
+        old_status = req_obj.status
+        if next_status and not can_transition(old_status, next_status):
+            flash(t("msg_invalid_transition", old_status=old_status, next_status=next_status), "error")
+            return redirect(url_for("staff.queue"))
+
+        quoted_raw = (request.form.get("quoted_price_tzs") or "").strip()
+        quoted_price = req_obj.quoted_price_tzs
+        if quoted_raw:
+            try:
+                quoted_price = Decimal(quoted_raw)
+                if not quoted_price.is_finite() or quoted_price < 0:
+                    raise InvalidOperation
+            except InvalidOperation:
+                flash(t("msg_fee_invalid"), "error")
+                return render_edit(400, new_payload)
+
+        due_raw = (request.form.get("due_date") or "").strip()
+        due_date = req_obj.due_date
+        if due_raw:
+            try:
+                due_date = date.fromisoformat(due_raw)
+            except ValueError:
+                flash(t("msg_due_date_invalid"), "error")
+                return render_edit(400, new_payload)
+        elif "due_date" in request.form:
+            due_date = None
+
+        staff_notes = (request.form.get("staff_notes") or "").strip() or None
+
+        req_obj.service_id = service.id
+        req_obj.intake_payload = new_payload
+        req_obj.quoted_price_tzs = quoted_price
+        req_obj.due_date = due_date
+        req_obj.staff_notes = staff_notes
+        req_obj.assigned_staff_id = current_user.id
+        if next_status:
+            req_obj.status = next_status
+
+        log_audit(
+            "request.updated",
+            actor_id=current_user.id,
+            request_id=req_obj.id,
+            old_status=old_status,
+            new_status=req_obj.status,
+            meta={
+                "brand": service.brand,
+                "service_slug": service.slug,
+                "payload_json": json.dumps(new_payload),
+                "quoted_price_tzs": str(req_obj.quoted_price_tzs) if req_obj.quoted_price_tzs is not None else None,
+                "due_date": str(req_obj.due_date) if req_obj.due_date else None,
+            },
+        )
+        if req_obj.status != old_status:
+            notify(
+                [req_obj.client_id],
+                "@notif_status_changed",
+            ref=req_obj.reference_code,
+            status="@status:" + req_obj.status,
+                link=request_link(req_obj.id),
+                request_id=req_obj.id,
+            )
+        db.session.commit()
+        flash(t("msg_queue_updated", ref=req_obj.reference_code, status=t("status_" + req_obj.status)), "success")
+        return redirect(url_for("staff.queue"))
+
+    return render_edit()
+
+
+@staff_bp.route("/requests/<int:request_id>/delete", methods=["POST"])
+@roles_required("staff", "admin")
+def delete_request(request_id: int):
+    req_obj = db.session.get(ServiceRequest, request_id)
+    if not req_obj or is_hidden_from_staff(req_obj.id):
+        abort(404)
+
+    reference_code = req_obj.reference_code
+    archive_request_for_staff(req_obj, actor_id=current_user.id)
+    db.session.commit()
+    flash(
+        t("msg_removed_from_queue", ref=reference_code),
+        "info",
+    )
+    return redirect(url_for("staff.queue"))
+
+
+@staff_bp.route("/audit")
+@roles_required("admin")
+def audit():
+    action = (request.args.get("action") or "").strip()
+    ref_code = (request.args.get("ref") or "").strip().upper()
+    limit = request.args.get("limit", 100, type=int)
+    limit = max(25, min(limit, 500))
+
+    actor = aliased(User)
+    query = (
+        db.session.query(AuditLog, actor, ServiceRequest)
+        .outerjoin(actor, AuditLog.actor_id == actor.id)
+        .outerjoin(ServiceRequest, AuditLog.request_id == ServiceRequest.id)
+    )
+
+    if action:
+        query = query.filter(AuditLog.action == action)
+    if ref_code:
+        query = query.filter(ServiceRequest.reference_code.ilike(f"%{ref_code}%"))
+
+    rows = (
+        query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+
+    actions = [
+        r[0]
+        for r in db.session.query(AuditLog.action)
+        .distinct()
+        .order_by(AuditLog.action.asc())
+        .all()
+    ]
+
+    return render_template(
+        "staff/audit.html",
+        rows=rows,
+        actions=actions,
+        action=action,
+        ref_code=ref_code,
+        limit=limit,
+    )

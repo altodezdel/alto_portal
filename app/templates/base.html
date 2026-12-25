@@ -1,0 +1,240 @@
+{% from "components/status_badge.html" import status_badge, brand_badge %}
+{% from "components/lang_switch.html" import lang_switch %}
+{% set current_path = request.full_path if request.query_string else request.path %}
+<!doctype html>
+<html lang="{{ current_lang }}" data-theme="dark"
+      data-i18n-light="{{ t('light_mode') }}" data-i18n-dark="{{ t('dark_mode') }}"
+      data-i18n-switch-light="{{ t('switch_to_light') }}" data-i18n-switch-dark="{{ t('switch_to_dark') }}"
+      data-i18n-collapse="{{ t('collapse_sidebar') }}" data-i18n-expand="{{ t('expand_sidebar') }}"
+      data-i18n-confirm="{{ t('confirm_action') }}" data-i18n-delete="{{ t('delete') }}"
+      data-i18n-please-wait="{{ t('please_wait') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Alto Portal - secure service requests and deliverables for Alto Applications &amp; Algraphics.">
+  <meta name="theme-color" content="#0b1220">
+  <title>{% block title %}Alto Portal{% endblock %}</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('alto-theme');
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">{{ t('skip_to_content') }}</a>
+
+  <div class="app-shell" data-app-shell>
+    <aside class="sidebar" id="app-sidebar" aria-label="Sidebar">
+      <div class="sidebar-top">
+        <a class="brand sidebar-brand" href="{{ url_for('portal.dashboard') if current_user.is_authenticated and not current_user.is_staff_or_admin else (url_for('staff.queue') if current_user.is_authenticated else url_for('auth.login')) }}" aria-label="Alto Portal home">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span class="brand-text">
+            <span class="brand-name">Alto Portal</span>
+            <span class="brand-tag">Applications &amp; Algraphics</span>
+          </span>
+        </a>
+        <button class="icon-btn sidebar-close-mobile" type="button" data-sidebar-toggle data-sidebar-mobile aria-controls="app-sidebar" aria-expanded="false" aria-label="{{ t('close_menu') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Primary navigation">
+        <p class="sidebar-section-label">{{ t('workspace') }}</p>
+        {% if current_user.is_authenticated and current_user.is_staff_or_admin %}
+          <a class="nav-link {{ 'active' if request.endpoint == 'staff.queue' else '' }}" href="{{ url_for('staff.queue') }}" {% if request.endpoint == 'staff.queue' %}aria-current="page"{% endif %} title="{{ t('staff_queue') }}">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"></rect><rect x="14" y="3" width="7" height="7" rx="1.2"></rect><rect x="3" y="14" width="7" height="7" rx="1.2"></rect><rect x="14" y="14" width="7" height="7" rx="1.2"></rect></svg></span>
+            <span class="nav-label">{{ t('staff_queue') }}</span>
+          </a>
+          {% if current_user.role == 'admin' %}
+            <a class="nav-link {{ 'active' if request.endpoint == 'staff.audit' else '' }}" href="{{ url_for('staff.audit') }}" {% if request.endpoint == 'staff.audit' %}aria-current="page"{% endif %} title="{{ t('audit_log') }}">
+              <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6"></path><path d="M9 17h4"></path></svg></span>
+              <span class="nav-label">{{ t('audit_log') }}</span>
+            </a>
+          {% endif %}
+        {% elif current_user.is_authenticated %}
+          <a class="nav-link {{ 'active' if request.endpoint == 'portal.dashboard' else '' }}" href="{{ url_for('portal.dashboard') }}" {% if request.endpoint == 'portal.dashboard' %}aria-current="page"{% endif %} title="{{ t('my_requests') }}">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path></svg></span>
+            <span class="nav-label">{{ t('my_requests') }}</span>
+          </a>
+          <a class="nav-link {{ 'active' if request.endpoint == 'portal.new_request' else '' }}" href="{{ url_for('portal.new_request') }}" {% if request.endpoint == 'portal.new_request' %}aria-current="page"{% endif %} title="{{ t('new_request') }}">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8"></path><path d="M8 12h8"></path></svg></span>
+            <span class="nav-label">{{ t('new_request') }}</span>
+          </a>
+        {% endif %}
+
+        <p class="sidebar-section-label">{{ t('account') }}</p>
+        <a class="nav-link {{ 'active' if request.endpoint == 'auth.change_password' else '' }}" href="{{ url_for('auth.change_password') }}" {% if request.endpoint == 'auth.change_password' %}aria-current="page"{% endif %} title="{{ t('change_password') }}">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 1 1 8 0v4"></path></svg></span>
+          <span class="nav-label">{{ t('change_password') }}</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="sidebar-action-btn" type="button" data-theme-toggle aria-label="{{ t('switch_to_light') }}" aria-pressed="true" title="{{ t('switch_to_light') }}">
+          <span class="nav-icon" aria-hidden="true"><svg data-theme-toggle-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M17.01 17.01l1.77 1.77M2 12h2.5M19.5 12H22M4.22 19.78l1.77-1.77M17.01 6.99l1.77-1.77"></path></svg></span>
+          <span class="nav-label" data-theme-toggle-text>{{ t('light_mode') }}</span>
+        </button>
+
+        <button class="sidebar-action-btn sidebar-collapse-btn" type="button" data-sidebar-toggle data-sidebar-collapse aria-controls="app-sidebar" aria-expanded="true" aria-label="{{ t('collapse_sidebar') }}" title="{{ t('collapse_sidebar') }}">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path><path d="M15 10l-2 2 2 2"></path></svg></span>
+          <span class="nav-label" data-sidebar-toggle-text>{{ t('collapse_sidebar') }}</span>
+        </button>
+
+        <div class="sidebar-lang-row">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"></path></svg></span>
+          <span class="nav-label">{{ t('language') }}</span>
+          {{ lang_switch(current_lang, current_path) }}
+        </div>
+
+        {% if current_user.is_authenticated %}
+          <div class="sidebar-user" aria-label="{{ t('signed_in_as') }}">
+            <span class="user-avatar" aria-hidden="true">{{ current_user.full_name[:1]|upper }}</span>
+            <span class="user-chip-text">
+              <span class="user-name">{{ current_user.full_name }}</span>
+              <span class="user-role">{{ current_user.role }}</span>
+            </span>
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div class="sidebar-overlay" data-sidebar-overlay aria-hidden="true"></div>
+
+    <div class="app-main-wrap">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <button class="icon-btn mobile-menu-btn" type="button" data-sidebar-toggle data-sidebar-mobile aria-controls="app-sidebar" aria-expanded="false" aria-label="{{ t('open_menu') }}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="20" y2="17"></line></svg>
+            </button>
+            <span class="brand-mark topbar-brand-mark" aria-hidden="true">A</span>
+            <div class="topbar-title-wrap">
+              <span class="topbar-kicker">Alto Portal</span>
+              <span class="topbar-page-title">{% block page_heading %}{{ t('dashboard') }}{% endblock %}</span>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            {{ lang_switch(current_lang, current_path, compact=true) }}
+            <button class="icon-btn theme-toggle-btn" type="button" data-theme-toggle aria-label="{{ t('switch_to_light') }}" aria-pressed="true" title="{{ t('switch_to_light') }}">
+              <svg data-theme-toggle-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M17.01 17.01l1.77 1.77M2 12h2.5M19.5 12H22M4.22 19.78l1.77-1.77M17.01 6.99l1.77-1.77"></path></svg>
+            </button>
+            {% if current_user.is_authenticated %}
+              <div class="notif-wrap">
+                <button class="icon-btn notif-btn" type="button" data-notif-toggle aria-expanded="false" aria-controls="notifications-panel" aria-label="{{ t('notifications_unread', count=unread_notification_count) }}" title="{{ t('notifications') }}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                  {% if unread_notification_count %}
+                    <span class="notif-badge" aria-hidden="true">{{ unread_notification_count if unread_notification_count < 10 else '9+' }}</span>
+                  {% endif %}
+                </button>
+                <div class="notif-panel" id="notifications-panel" hidden>
+                  <div class="notif-panel-header">
+                    <strong>{{ t('notifications') }}</strong>
+                    {% if unread_notification_count %}
+                      <form method="post" action="{{ url_for('portal.mark_all_notifications_read') }}" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ current_path }}">
+                        <button type="submit" class="btn-link">{{ t('mark_all_read') }}</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                  <div class="notif-list">
+                    {% for n in notifications %}
+                      <form method="post" action="{{ url_for('portal.mark_notification_read', notification_id=n.id) }}" class="notif-item-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ n.link or current_path }}">
+                        <button type="submit" class="notif-item {{ 'is-unread' if not n.is_read else '' }}">
+                          <span class="notif-dot" aria-hidden="true"></span>
+                          <span class="notif-body">
+                            <span class="notif-message">{{ t_message(n.message) }}</span>
+                            <span class="notif-time">{{ n.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+                          </span>
+                        </button>
+                      </form>
+                    {% else %}
+                      <p class="notif-empty">{{ t('all_caught_up') }}</p>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+              <div class="topbar-user">
+                <span class="user-avatar" aria-hidden="true">{{ current_user.full_name[:1]|upper }}</span>
+                <span class="topbar-user-name">{{ current_user.full_name }}</span>
+              </div>
+              <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-ghost btn-sm">{{ t('sign_out') }}</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </header>
+
+      <main class="app-main" id="main-content">
+        <div class="wrap">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              <div class="flash-stack" aria-live="polite">
+                {% for category, message in messages %}
+                  {% set cat = category if category in ['success', 'error', 'warning', 'info'] else 'info' %}
+                  <div class="flash flash-{{ cat }}" role="alert">
+                    <div class="flash-body">
+                      <span class="flash-icon" aria-hidden="true">
+                        {% if cat == 'success' %}&#10003;{% elif cat == 'error' %}&#33;{% elif cat == 'warning' %}&#9888;{% else %}&#8505;{% endif %}
+                      </span>
+                      <span class="flash-text">{{ message }}</span>
+                    </div>
+                    <button type="button" class="flash-close" data-flash-close aria-label="{{ t('cancel') }}">&times;</button>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          {% endwith %}
+
+          {% block content %}{% endblock %}
+        </div>
+      </main>
+
+      <footer class="app-footer">
+        <div class="app-footer-inner">
+          <span>{{ t('all_rights_reserved') }}</span>
+          <span>{{ t('footer_secure') }}</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirm-modal" hidden aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-message">
+      <div class="modal-header">
+        <h2 class="modal-title" id="confirm-modal-title">{{ t('confirm_action') }}</h2>
+        <button class="icon-btn modal-close" type="button" data-confirm-close aria-label="{{ t('close_dialog') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-message" id="confirm-modal-message"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-confirm-close>{{ t('cancel') }}</button>
+        <form method="post" id="confirm-modal-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-danger" type="submit" id="confirm-modal-submit">{{ t('delete') }}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/intake.js') }}" defer></script>
+</body>
+</html>

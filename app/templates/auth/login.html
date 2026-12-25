@@ -1,0 +1,125 @@
+{% from "components/lang_switch.html" import lang_switch %}
+{% set auth_next = request.full_path if request.query_string else request.path %}
+<!doctype html>
+<html lang="{{ current_lang }}" data-theme="dark"
+      data-i18n-light="{{ t('light_mode') }}" data-i18n-dark="{{ t('dark_mode') }}"
+      data-i18n-switch-light="{{ t('switch_to_light') }}" data-i18n-switch-dark="{{ t('switch_to_dark') }}"
+      data-i18n-collapse="{{ t('collapse_sidebar') }}" data-i18n-expand="{{ t('expand_sidebar') }}"
+      data-i18n-confirm="{{ t('confirm_action') }}" data-i18n-delete="{{ t('delete') }}"
+      data-i18n-please-wait="{{ t('please_wait') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sign in to Alto Portal - Alto Applications &amp; Algraphics.">
+  <meta name="theme-color" content="#0b1220">
+  <title>{{ t('create_account') if mode == 'register' else t('sign_in') }} - Alto Portal</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('alto-theme');
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#auth-main">{{ t('skip_to_content') }}</a>
+
+  <div class="auth-page">
+    <main class="auth-shell fade-in" id="auth-main">
+      <div class="auth-card-top">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span class="brand-text">
+            <span class="brand-name">Alto Portal</span>
+            <span class="brand-tag">Alto Applications &amp; Algraphics</span>
+          </span>
+        </div>
+        <div class="auth-controls">
+          {{ lang_switch(current_lang, auth_next, compact=true) }}
+          <button class="icon-btn theme-toggle-btn" type="button" data-theme-toggle aria-label="{{ t('switch_to_light') }}" aria-pressed="true" title="{{ t('switch_to_light') }}">
+            <svg data-theme-toggle-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M17.01 17.01l1.77 1.77M2 12h2.5M19.5 12H22M4.22 19.78l1.77-1.77M17.01 6.99l1.77-1.77"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="auth-card-hero">
+        <p class="eyebrow">{{ t('auth_eyebrow') }}</p>
+        <h1>{{ t('auth_hero_title') }}</h1>
+      </div>
+
+      <hr class="divider">
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" aria-live="polite">
+            {% for category, message in messages %}
+              {% set cat = category if category in ['success', 'error', 'warning', 'info'] else 'info' %}
+              <div class="flash flash-{{ cat }}" role="alert">
+                <div class="flash-body">
+                  <span class="flash-icon" aria-hidden="true">
+                    {% if cat == 'success' %}&#10003;{% elif cat == 'error' %}&#33;{% elif cat == 'warning' %}&#9888;{% else %}&#8505;{% endif %}
+                  </span>
+                  <span class="flash-text">{{ message }}</span>
+                </div>
+                <button type="button" class="flash-close" data-flash-close aria-label="{{ t('auth_dismiss') }}">&times;</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% if mode == 'register' %}
+          <div class="form-group">
+            <label for="full_name">{{ t('full_name') }}</label>
+            <input id="full_name" name="full_name" type="text" autocomplete="name" placeholder="{{ t('auth_your_full_name') }}" required>
+          </div>
+          <div class="form-group">
+            <label for="phone">{{ t('auth_phone_optional') }}</label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+255 ...">
+          </div>
+        {% endif %}
+
+        <div class="form-group">
+          <label for="email">{{ t('email_address') }}</label>
+          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">{{ t('password') }}</label>
+          <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" placeholder="{{ t('auth_at_least_8') if mode == 'register' else t('auth_enter_password') }}" required>
+          {% if mode == 'register' %}
+            <p class="form-help">{{ t('auth_use_at_least_8') }}</p>
+          {% endif %}
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary btn-block" type="submit">
+            {{ t('create_account') if mode == 'register' else t('sign_in') }}
+          </button>
+        </div>
+      </form>
+
+      <div class="auth-card-footer">
+        {% if mode == 'register' %}
+          <a class="btn btn-ghost btn-block" href="{{ url_for('auth.login') }}">{{ t('sign_in') }}</a>
+        {% else %}
+          <a class="btn btn-ghost btn-block" href="{{ url_for('auth.register') }}">{{ t('create_account') }}</a>
+        {% endif %}
+      </div>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/intake.js') }}" defer></script>
+</body>
+</html>

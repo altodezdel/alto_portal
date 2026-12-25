@@ -1,0 +1,12 @@
+{% macro lang_switch(current_lang, next_url, compact=false) -%}
+  <div class="lang-switch {{ 'compact' if compact else '' }}" role="group" aria-label="{{ t('language') }}">
+    <a class="lang-opt {{ 'active' if current_lang == 'en' else '' }}"
+       href="{{ url_for('set_language', lang='en', next=next_url) }}"
+       {% if current_lang == 'en' %}aria-current="true"{% endif %}
+       title="{{ t('lang_en') }}">EN</a>
+    <a class="lang-opt {{ 'active' if current_lang == 'sw' else '' }}"
+       href="{{ url_for('set_language', lang='sw', next=next_url) }}"
+       {% if current_lang == 'sw' %}aria-current="true"{% endif %}
+       title="{{ t('lang_sw') }}">SW</a>
+  </div>
+{%- endmacro %}

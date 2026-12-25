@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ t('new_service_request') }} - Alto Portal{% endblock %}
+{% block page_heading %}{{ t('new_request') }}{% endblock %}
+{% block content %}
+  <div class="page-header page-header-row">
+    <div>
+      <p class="eyebrow">{{ t('client_workspace') }}</p>
+      <h1 class="page-title">{{ t('new_service_request') }}</h1>
+      <p class="page-subtitle">{{ t('new_request_subtitle') }}</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-ghost" href="{{ url_for('portal.dashboard') }}">{{ t('back_to_workspace') }}</a>
+    </div>
+  </div>
+
+  <div class="card" style="max-width: 860px;">
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label for="service_id">{{ t('service') }}</label>
+        <select id="service_id" name="service_id" required>
+          {% for s in services %}
+            <option value="{{ s.id }}" data-brand="{{ s.brand }}">
+              {{ t('service_option', brand=t('brand_algraphics') if s.brand == 'ALGRAPHICS' else t('brand_alto'), name=s.name, price='{:,.0f}'.format(s.base_price_tzs), days=s.turnaround_days, s='s' if s.turnaround_days != 1 else '') }}
+            </option>
+          {% endfor %}
+        </select>
+        <p class="form-help">{{ t('pricing_estimate_help') }}</p>
+      </div>
+
+      <div class="form-group">
+        <label for="summary">{{ t('summary') }}</label>
+        <input id="summary" name="summary" placeholder="{{ t('summary_placeholder_new') }}" required>
+        <p class="form-help">{{ t('summary_help_new') }}</p>
+      </div>
+
+      <!-- Alto Applications Fields -->
+      <div id="alto-fields" class="field-group">
+        <div class="field-group-title">{{ t('alto_application_details') }}</div>
+        <p class="muted" style="font-size:12px; margin-bottom:10px;">{{ t('alto_fields_sub') }}</p>
+
+        <div class="form-group">
+          <label for="applicant_name">{{ t('applicant_name') }} <span class="label-hint">{{ t('applicant_name_hint') }}</span></label>
+          <input id="applicant_name" name="applicant_name" placeholder="{{ t('applicant_name_placeholder') }}">
+        </div>
+
+        <div class="form-group">
+          <label for="target_office">{{ t('target_office_label') }}</label>
+          <input id="target_office" name="target_office" placeholder="{{ t('target_office_placeholder') }}">
+        </div>
+
+        <div class="form-group">
+          <label for="doc_ref">{{ t('doc_ref_label') }} <span class="label-hint">{{ t('optional_hint') }}</span></label>
+          <input id="doc_ref" name="doc_ref" placeholder="{{ t('doc_ref_placeholder') }}">
+        </div>
+      </div>
+
+      <!-- Algraphics Fields -->
+      <div id="algraphics-fields" class="field-group" style="display:none;">
+        <div class="field-group-title">{{ t('algraphics_design_brief') }}</div>
+        <p class="muted" style="font-size:12px; margin-bottom:10px;">{{ t('algraphics_fields_sub') }}</p>
+
+        <div class="form-group">
+          <label for="dimensions">{{ t('dimensions_size') }}</label>
+          <input id="dimensions" name="dimensions" placeholder="{{ t('dimensions_placeholder') }}">
+        </div>
+
+        <div class="form-group">
+          <label for="color_palette">{{ t('color_palette') }}</label>
+          <input id="color_palette" name="color_palette" placeholder="{{ t('color_placeholder') }}">
+        </div>
+
+        <div class="form-group">
+          <label for="export_format">{{ t('export_format') }}</label>
+          <select id="export_format" name="export_format">
+            <option value="PNG + PDF">PNG + PDF</option>
+            <option value="PNG (Transparent)">PNG (Transparent)</option>
+            <option value="PDF (Print Ready)">PDF (Print Ready)</option>
+            <option value="SVG + PNG">SVG + PNG</option>
+            <option value="ZIP Bundle">ZIP Bundle</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="notes">{{ t('additional_notes_optional') }}</label>
+        <textarea id="notes" name="notes" rows="5" placeholder="{{ t('notes_placeholder_new') }}"></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">{{ t('submit_request') }}</button>
+        <a class="btn btn-ghost" href="{{ url_for('portal.dashboard') }}">{{ t('cancel') }}</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

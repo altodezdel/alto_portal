@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "components/status_badge.html" import status_badge, brand_badge %}
+{% block title %}{{ t('edit_request') }} {{ req_obj.reference_code }} - Alto Portal{% endblock %}
+{% block page_heading %}{{ t('edit_request') }}{% endblock %}
+{% block content %}
+  <div class="page-header page-header-row">
+    <div>
+      <p class="eyebrow">{{ t('client_workspace') }}</p>
+      <h1 class="page-title" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span>{{ t('edit_request') }} {{ req_obj.reference_code }}</span>
+        {{ status_badge(req_obj.status) }}
+      </h1>
+      <p class="page-subtitle">{{ t('edit_client_subtitle') }}</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-ghost" href="{{ url_for('portal.request_detail', request_id=req_obj.id) }}">{{ t('back_to_request') }}</a>
+    </div>
+  </div>
+
+  {% if req_obj.status == 'awaiting_client' %}
+    <div class="info-strip warn" role="note">
+      <span class="info-strip-icon" aria-hidden="true">&#9888;</span>
+      <span>{{ t('awaiting_client_notice') }}</span>
+    </div>
+  {% endif %}
+
+  <div class="card" style="max-width: 860px;">
+    <div class="note-box" style="margin-bottom:20px;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        {{ brand_badge(service.brand) }}
+        <strong>{{ service.name }}</strong>
+      </div>
+      <div class="muted mt-2">{{ t('estimated_fee_label', amount='{:,.0f}'.format(req_obj.quoted_price_tzs or 0)) }} &middot; {{ t('due_label', date=req_obj.due_date or '-') }} &middot; {{ t('reference_label', ref=req_obj.reference_code) }}</div>
+    </div>
+
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" id="service_id" data-brand="{{ service.brand }}" value="{{ service.id }}">
+
+      <div class="form-group">
+        <label for="summary">{{ t('summary_short') }}</label>
+        <input id="summary" name="summary" value="{{ payload.get('summary', '') }}" placeholder="{{ t('summary_placeholder_short') }}" required>
+      </div>
+
+      {% if service.brand == 'ALGRAPHICS' %}
+        <div id="algraphics-fields" class="field-group">
+          <div class="field-group-title">{{ t('algraphics_design_brief') }}</div>
+          <div class="form-group">
+            <label for="dimensions">{{ t('dimensions_size') }}</label>
+            <input id="dimensions" name="dimensions" value="{{ payload.get('dimensions', '') }}" placeholder="{{ t('dimensions_placeholder') }}">
+          </div>
+          <div class="form-group">
+            <label for="color_palette">{{ t('color_palette') }}</label>
+            <input id="color_palette" name="color_palette" value="{{ payload.get('color_palette', '') }}" placeholder="{{ t('color_placeholder') }}">
+          </div>
+          <div class="form-group">
+            <label for="export_format">{{ t('export_format') }}</label>
+            <select id="export_format" name="export_format">
+              {% for fmt in ['PNG + PDF', 'PNG (Transparent)', 'PDF (Print Ready)', 'SVG + PNG', 'ZIP Bundle'] %}
+                <option value="{{ fmt }}" {{ 'selected' if payload.get('export_format') == fmt }}>{{ fmt }}</option>
+              {% endfor %}
+              {% if payload.get('export_format') and payload.get('export_format') not in ['PNG + PDF', 'PNG (Transparent)', 'PDF (Print Ready)', 'SVG + PNG', 'ZIP Bundle'] %}
+                <option value="{{ payload.get('export_format') }}" selected>{{ payload.get('export_format') }}</option>
+              {% endif %}
+            </select>
+          </div>
+        </div>
+        <div id="alto-fields" style="display:none;"></div>
+      {% else %}
+        <div id="alto-fields" class="field-group">
+          <div class="field-group-title">{{ t('alto_application_details') }}</div>
+          <div class="form-group">
+            <label for="applicant_name">{{ t('applicant_name') }} <span class="label-hint">{{ t('applicant_name_hint') }}</span></label>
+            <input id="applicant_name" name="applicant_name" value="{{ payload.get('applicant_name', '') }}" placeholder="{{ t('applicant_name_placeholder') }}">
+          </div>
+          <div class="form-group">
+            <label for="target_office">{{ t('target_office_label') }}</label>
+            <input id="target_office" name="target_office" value="{{ payload.get('target_office', '') }}" placeholder="{{ t('target_office_placeholder') }}">
+          </div>
+          <div class="form-group">
+            <label for="doc_ref">{{ t('doc_ref_label') }} <span class="label-hint">{{ t('optional_hint') }}</span></label>
+            <input id="doc_ref" name="doc_ref" value="{{ payload.get('doc_ref', '') }}" placeholder="{{ t('doc_ref_placeholder') }}">
+          </div>
+        </div>
+        <div id="algraphics-fields" style="display:none;"></div>
+      {% endif %}
+
+      <div class="form-group">
+        <label for="notes">{{ t('additional_notes_optional') }}</label>
+        <textarea id="notes" name="notes" rows="5" placeholder="{{ t('notes_placeholder_edit') }}">{{ payload.get('notes', '') }}</textarea>
+      </div>
+
+      <hr class="divider">
+      <div class="action-bar">
+        <button class="btn btn-primary" type="submit">{{ t('save_changes') }}</button>
+        <a class="btn btn-ghost" href="{{ url_for('portal.request_detail', request_id=req_obj.id) }}">{{ t('cancel') }}</a>
+        {% set has_deliverable = (req_obj.files | selectattr('kind', 'equalto', 'deliverable') | list | length > 0) %}
+        {% if req_obj.status == 'pending' or (req_obj.status == 'completed' and has_deliverable) %}
+          <button class="btn btn-danger-soft" type="button" style="margin-left:auto;"
+                  data-confirm-delete
+                  data-action="{{ url_for('portal.delete_request', request_id=req_obj.id) }}"
+                  data-title="{{ t('delete_request_title', ref=req_obj.reference_code) }}"
+                  data-message="{{ t('delete_request_msg_edit') }}"
+                  data-confirm-label="{{ t('delete_request') }}">{{ t('delete_request') }}</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+{% endblock %}

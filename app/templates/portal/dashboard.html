@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% from "components/status_badge.html" import status_badge, brand_badge %}
+{% from "components/pagination.html" import pagination %}
+{% block title %}{{ t('my_requests') }} - Alto Portal{% endblock %}
+{% block page_heading %}{{ t('my_requests') }}{% endblock %}
+{% block content %}
+  <div class="page-header page-header-row">
+    <div>
+      <p class="eyebrow">{{ t('client_workspace') }}</p>
+      <h1 class="page-title">{{ t('my_requests') }}</h1>
+      <p class="page-subtitle">{{ t('track_requests_subtitle') }}</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-primary" href="{{ url_for('portal.new_request') }}">+ {{ t('new_request') }}</a>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <div class="stat-icon blue" aria-hidden="true">&#9634;</div>
+      <div class="stat-label">{{ t('total_requests') }}</div>
+      <div class="stat-value">{{ counts.total }}</div>
+      <div class="stat-meta">{{ t('all_requests_submitted') }}</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-icon amber" aria-hidden="true">&#8635;</div>
+      <div class="stat-label">{{ t('in_progress') }}</div>
+      <div class="stat-value">{{ counts.active }}</div>
+      <div class="stat-meta">{{ t('in_progress_meta') }}</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-icon green" aria-hidden="true">&#10003;</div>
+      <div class="stat-label">{{ t('ready_completed') }}</div>
+      <div class="stat-value">{{ counts.ready }}</div>
+      <div class="stat-meta">{{ t('ready_completed_meta') }}</div>
+    </div>
+  </div>
+
+  <div class="card section-gap">
+    <form method="get" class="filter-bar" aria-label="{{ t('search') }}">
+      <div class="filter-group wide">
+        <label for="client-q">{{ t('search') }}</label>
+        <input id="client-q" type="search" name="q" value="{{ q }}" placeholder="{{ t('search_client_placeholder') }}">
+      </div>
+      <div class="filter-group">
+        <label for="client-brand">{{ t('brand') }}</label>
+        <select id="client-brand" name="brand">
+          <option value="">{{ t('all_brands') }}</option>
+          <option value="ALTO_APPLICATIONS" {{ 'selected' if brand == 'ALTO_APPLICATIONS' }}>{{ t('brand_alto') }}</option>
+          <option value="ALGRAPHICS" {{ 'selected' if brand == 'ALGRAPHICS' }}>{{ t('brand_algraphics') }}</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="client-status">{{ t('status') }}</label>
+        <select id="client-status" name="status">
+          <option value="">{{ t('all_statuses') }}</option>
+          {% for st in ['pending', 'in_progress', 'awaiting_client', 'ready', 'completed', 'cancelled'] %}
+            <option value="{{ st }}" {{ 'selected' if status == st }}>{{ t('status_' ~ st) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <button class="btn btn-primary" type="submit">{{ t('apply') }}</button>
+        <a class="btn btn-ghost" href="{{ url_for('portal.dashboard') }}">{{ t('reset') }}</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="card section-gap">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ t('request_history') }}</h2>
+        <p class="card-subtitle">{{ t('requests_found_page', total=total_filtered, shown=requests_list|length, plural='' if total_filtered == 1 else 's') }}</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table-responsive">
+        <thead>
+          <tr>
+            <th>{{ t('reference') }}</th>
+            <th>{{ t('brand') }}</th>
+            <th>{{ t('service') }}</th>
+            <th>{{ t('status') }}</th>
+            <th>{{ t('est_fee_tzs') }}</th>
+            <th>{{ t('due') }}</th>
+            <th>{{ t('files') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in requests_list %}
+            {% set intake_files = r.files | selectattr('kind', 'equalto', 'intake') | list %}
+            {% set deliverable_files = r.files | selectattr('kind', 'equalto', 'deliverable') | list %}
+            <tr>
+              <td data-label="{{ t('reference') }}">
+                <div class="cell-value">
+                  <a class="table-link" href="{{ url_for('portal.request_detail', request_id=r.id) }}">{{ r.reference_code }}</a>
+                  <div class="table-meta">{{ r.intake_payload.get('summary', '') }}</div>
+                  {% set client_can_delete = (r.status == 'pending') or (r.status == 'completed' and deliverable_files|length > 0) %}
+                  {% if r.status in ['pending', 'awaiting_client'] or client_can_delete %}
+                    <div class="action-bar compact">
+                      {% if r.status in ['pending', 'awaiting_client'] %}
+                        <a class="btn btn-ghost btn-sm" href="{{ url_for('portal.edit_request', request_id=r.id) }}">{{ t('edit') }}</a>
+                      {% endif %}
+                      {% if client_can_delete %}
+                        <button class="btn btn-danger-soft btn-sm" type="button"
+                                data-confirm-delete
+                                data-action="{{ url_for('portal.delete_request', request_id=r.id) }}"
+                                data-title="{{ t('delete_request_title', ref=r.reference_code) }}"
+                                data-message="{{ t('delete_request_msg_short') }}"
+                                data-confirm-label="{{ t('delete_request') }}">{{ t('delete') }}</button>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </div>
+              </td>
+              <td data-label="{{ t('brand') }}">
+                <div class="cell-value">{{ brand_badge(r.service.brand) }}</div>
+              </td>
+              <td data-label="{{ t('service') }}">
+                <div class="cell-value">{{ r.service.name }}</div>
+              </td>
+              <td data-label="{{ t('status') }}">
+                <div class="cell-value">{{ status_badge(r.status) }}</div>
+              </td>
+              <td data-label="{{ t('est_fee_tzs') }}">
+                <div class="cell-value">{{ "{:,.0f}".format(r.quoted_price_tzs or 0) }}</div>
+              </td>
+              <td data-label="{{ t('due') }}">
+                <div class="cell-value">{{ r.due_date or '-' }}</div>
+              </td>
+              <td data-label="{{ t('files') }}">
+                <div class="cell-value" style="min-width: 0; width: 100%;">
+                  <div class="file-block">
+                    <div class="file-block-title">{{ t('deliverables') }}</div>
+                    {% for f in deliverable_files %}
+                      <div style="margin-top:8px;">
+                        <a class="file-name" href="{{ url_for('files.download', file_id=f.id) }}">{{ t('download') }} {{ f.original_name }}</a>
+                        <div class="file-meta">{{ "{:,.1f}".format((f.size_bytes or 0) / 1024) }} KB &middot; SHA-256 {{ f.sha256_hex[:10] }}</div>
+                      </div>
+                    {% else %}
+                      <div class="muted" style="font-size:12px;">{{ t('no_deliverables_yet') }}</div>
+                    {% endfor %}
+                  </div>
+
+                  <div class="file-block soft">
+                    <div class="file-block-title">{{ t('your_intake_attachments') }}</div>
+                    {% for f in intake_files %}
+                      <div class="file-row" style="margin-bottom:6px;">
+                        <a class="file-name muted-link" href="{{ url_for('files.download', file_id=f.id) }}">{{ f.original_name }}</a>
+                        <span class="file-meta">({{ f.sha256_hex[:8] }})</span>
+                      </div>
+                    {% else %}
+                      <div class="muted" style="font-size:12px; margin-bottom:8px;">{{ t('no_attachments_yet') }}</div>
+                    {% endfor %}
+
+                    <form method="post" action="{{ url_for('files.upload', request_id=r.id) }}" enctype="multipart/form-data" class="mt-2">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="kind" value="intake">
+                      <label class="sr-only" for="intake-file-{{ r.id }}">{{ t('attach_intake_file_for', ref=r.reference_code) }}</label>
+                      <input id="intake-file-{{ r.id }}" type="file" name="file" required>
+                      <div class="mt-2">
+                        <button class="btn btn-ghost btn-sm" type="submit">{{ t('attach_file') }}</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7" class="empty-state">
+                {% if q or status or brand %}
+                  <p><strong>{{ t('no_matching_requests') }}</strong></p>
+                  <p class="muted" style="margin-bottom:14px;">{{ t('try_different_search') }}</p>
+                  <a class="btn btn-ghost btn-sm" href="{{ url_for('portal.dashboard') }}">{{ t('reset_filters') }}</a>
+                {% else %}
+                  <p><strong>{{ t('no_requests_yet') }}</strong></p>
+                  <p class="muted" style="margin-bottom:14px;">{{ t('no_requests_yet_meta') }}</p>
+                  <a class="btn btn-primary btn-sm" href="{{ url_for('portal.new_request') }}">{{ t('create_first_request') }}</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pagination(page, pages, 'portal.dashboard', {'q': q, 'status': status, 'brand': brand}) }}
+  </div>
+{% endblock %}

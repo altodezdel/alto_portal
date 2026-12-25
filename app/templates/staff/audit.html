@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ t('audit_log_title') }} - Alto Portal{% endblock %}
+{% block page_heading %}{{ t('audit_log_title') }}{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <p class="eyebrow">{{ t('administration') }}</p>
+        <h1 class="page-title">{{ t('audit_log_title') }} <span class="pill pill-neutral" style="margin-left:8px; vertical-align:middle;">{{ t('read_only') }}</span></h1>
+        <p class="page-subtitle">{{ t('audit_subtitle') }}</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-ghost" href="{{ url_for('staff.queue') }}">{{ t('back_to_queue') }}</a>
+      </div>
+    </div>
+
+    <div class="card" style="width:100%; padding:16px;">
+      <form method="get" class="filter-bar" aria-label="{{ t('filter_audit') }}">
+        <div class="filter-group wide">
+          <label for="filter-action">{{ t('action') }}</label>
+          <select id="filter-action" name="action">
+            <option value="">{{ t('all_actions') }}</option>
+            {% for act in actions %}
+              <option value="{{ act }}" {{ 'selected' if action == act }}>{{ act }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-ref">{{ t('reference_code') }}</label>
+          <input id="filter-ref" name="ref" value="{{ ref_code }}" placeholder="{{ t('reference_placeholder') }}">
+        </div>
+        <div class="filter-group" style="width:140px; flex-basis:140px;">
+          <label for="filter-limit">{{ t('show') }}</label>
+          <select id="filter-limit" name="limit">
+            {% for n in [50, 100, 250, 500] %}
+              <option value="{{ n }}" {{ 'selected' if limit == n }}>{{ t('last_n', n=n) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="display:flex; gap:8px; align-items:flex-end;">
+          <button class="btn btn-primary" type="submit">{{ t('apply_filters') }}</button>
+          <a class="btn btn-ghost" href="{{ url_for('staff.audit') }}">{{ t('reset') }}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ t('activity_entries') }}</h2>
+        <p class="card-subtitle">{{ t('entries_shown', count=rows|length, y='' if rows|length == 1 else 'i') }}</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table-responsive">
+        <thead>
+          <tr>
+            <th>{{ t('timestamp_utc') }}</th>
+            <th>{{ t('action') }}</th>
+            <th>{{ t('actor') }}</th>
+            <th>{{ t('request_ref') }}</th>
+            <th>{{ t('status_change') }}</th>
+            <th>{{ t('ip_address') }}</th>
+            <th>{{ t('metadata') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log, actor, req_obj in rows %}
+            <tr>
+              <td data-label="{{ t('timestamp_utc') }}">
+                <div class="cell-value"><span class="muted" style="white-space:nowrap;">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }} {{ t('utc') }}</span></div>
+              </td>
+              <td data-label="{{ t('action') }}">
+                <div class="cell-value"><span class="pill pill-neutral">{{ log.action }}</span></div>
+              </td>
+              <td data-label="{{ t('actor') }}">
+                <div class="cell-value">
+                  {% if actor %}
+                    <div style="font-weight:600;">{{ actor.full_name }}</div>
+                    <div class="table-meta" style="word-break:break-word;">{{ actor.email }} ({{ actor.role }})</div>
+                  {% else %}
+                    <span class="muted">{{ t('system_anonymous') }}</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td data-label="{{ t('request_ref') }}">
+                <div class="cell-value">
+                  {% if req_obj %}
+                    <a class="table-link" href="{{ url_for('portal.request_detail', request_id=req_obj.id) }}">{{ req_obj.reference_code }}</a>
+                  {% elif log.request_id %}
+                    <span class="muted">#{{ log.request_id }}</span>
+                  {% else %}
+                    <span class="muted">-</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td data-label="{{ t('status_change') }}">
+                <div class="cell-value">
+                  {% if log.old_status or log.new_status %}
+                    <span class="muted">{{ t('status_' ~ log.old_status) if log.old_status else '-' }}</span>
+                    <span aria-hidden="true" style="margin:0 6px; color: var(--text-soft);">&rarr;</span>
+                    <strong>{{ t('status_' ~ log.new_status) if log.new_status else '-' }}</strong>
+                  {% else %}
+                    <span class="muted">-</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td data-label="{{ t('ip_address') }}">
+                <div class="cell-value"><span class="muted">{{ log.ip_address or '-' }}</span></div>
+              </td>
+              <td data-label="{{ t('metadata') }}">
+                <div class="cell-value">
+                  <span class="muted" style="font-size:12px; word-break:break-word;">{{ log.meta_json if log.meta_json else '-' }}</span>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7" class="empty-state">{{ t('no_audit_entries') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

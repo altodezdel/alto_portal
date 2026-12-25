@@ -1,0 +1,16 @@
+{# Reusable status badge. Usage: {% from "components/status_badge.html" import status_badge %} {{ status_badge(status) }} #}
+{% macro status_badge(status) -%}
+  {%- set s = (status or '')|lower -%}
+  <span class="pill pill-{{ s | replace(' ', '_') }}">
+    <span class="pill-dot" aria-hidden="true"></span>
+    {{ t('status_' ~ s, _default=status|replace('_', ' ')|title) }}
+  </span>
+{%- endmacro %}
+
+{% macro brand_badge(brand) -%}
+  {%- if brand == 'ALGRAPHICS' -%}
+    <span class="pill pill-brand-algraphics"><span class="pill-dot" aria-hidden="true"></span>Algraphics</span>
+  {%- else -%}
+    <span class="pill pill-brand-alto"><span class="pill-dot" aria-hidden="true"></span>Alto Applications</span>
+  {%- endif -%}
+{%- endmacro %}
