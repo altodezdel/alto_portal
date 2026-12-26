@@ -1,0 +1,16 @@
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environment & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Uploaded client files (created at runtime)
+storage/**
+!storage/.gitkeep
+!storage/intake/.gitkeep
+!storage/deliverables/.gitkeep
