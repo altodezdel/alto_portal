@@ -1,5 +1,7 @@
 -- Additive migration: messaging, internal notes and in-app notifications.
 -- Safe to run against an existing alto_portal database; does not alter existing tables.
+-- Fresh installs already get these tables from sql/schema.sql; this file is only
+-- needed when upgrading a database created before messaging/notifications existed.
 
 CREATE TABLE IF NOT EXISTS request_messages (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

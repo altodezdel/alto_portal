@@ -18,6 +18,7 @@ from . import files_bp
 from ...extensions import db
 from ...i18n import t
 from ...models import RequestFile, ServiceRequest
+from ...security import safe_next_url
 from ...services.audit_service import log_audit
 from ...services.notification_service import notify, request_link, staff_user_ids
 
@@ -204,8 +205,8 @@ def upload(request_id: int):
     db.session.commit()
     flash(t("msg_file_uploaded", kind=t("file_kind_deliverable") if kind == "deliverable" else t("file_kind_intake"), name=original_name), "success")
 
-    next_url = request.form.get("next")
-    if next_url and next_url.startswith("/"):
+    next_url = safe_next_url(request.form.get("next"))
+    if next_url:
         return redirect(next_url)
 
     return redirect(
