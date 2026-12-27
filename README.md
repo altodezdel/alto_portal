@@ -8,10 +8,10 @@ Clients submit service requests, exchange messages, and download deliverables. S
 
 - Client portal: new requests with brand-specific intake fields (Alto Applications / Algraphics), dashboard with search/filter/pagination, request timeline, messaging, file uploads/downloads, edit/delete within policy.
 - Staff queue: search/filter/sort/pagination, status transitions, quoted price and due date, internal staff notes (never shown to clients), deliverable uploads with optional "mark ready", non-destructive removal from the staff queue.
-- Admin audit log with action and reference filters.
+- Admin audit log with action and reference filters, plus admin user management (create accounts, change roles, deactivate, generate one-time temporary passwords) and service catalogue management.
 - In-app notifications (bell + dropdown), stored language-neutrally and rendered in each recipient's language. No email/SMTP.
 - English / Swahili interface toggle (`/language/en`, `/language/sw`), plus light/dark theme and responsive layout.
-- CSRF protection, role guards, safe redirect validation, streamed file uploads with SHA-256 hashes, and full audit snapshots on permanent deletion.
+- CSRF protection, role guards, safe redirect validation, streamed file uploads with SHA-256 hashes, login rate limiting, hashing of failed-login email metadata, custom error pages, favicon, and full audit snapshots on permanent deletion.
 
 ## Requirements
 
@@ -77,6 +77,19 @@ Clients submit service requests, exchange messages, and download deliverables. S
 
    Open <http://127.0.0.1:5000>. `GET /health` returns `{"status": "ok", "database": "connected"}` when the DB is reachable.
 
+## Tests
+
+The test suite uses isolated SQLite databases, so it never touches your MySQL data:
+
+```powershell
+pip install -r requirements-dev.txt
+python -m compileall -q app run.py tests
+$env:PYTHONPATH = "."     # PowerShell; Linux/macOS: PYTHONPATH=.
+pytest -q
+```
+
+GitHub Actions runs the same compile check and `pytest -q` on every push and pull request to `main` (`.github/workflows/tests.yml`).
+
 ## Production notes
 
 - Set a strong `SECRET_KEY` and `SESSION_COOKIE_SECURE=true` behind HTTPS; keep `FLASK_DEBUG=false`.
@@ -95,16 +108,18 @@ Clients submit service requests, exchange messages, and download deliverables. S
 
 ```text
 app/
-  __init__.py          app factory, CLI, /language/<lang>, /health
+  __init__.py          app factory, CLI, /language/<lang>, /health, error handlers
   config.py            environment configuration
-  models.py            SQLAlchemy models
-  security.py          role guards and safe redirect validation
+  models.py            SQLAlchemy models and user_loader
+  security.py          role guards, login rate limiter, safe redirect validation
   i18n.py              English/Swahili catalogs and helpers
   blueprints/          auth, portal, staff, files routes
   services/            audit, file, notification, request logic
   templates/           Jinja2 templates (base + components + pages)
-  static/              theme.css and intake.js
+  static/              theme.css, intake.js, favicon.svg
 sql/                   schema.sql, seed.sql, migration_features.sql
+tests/                 pytest suite (isolated SQLite DBs)
+.github/workflows/     CI test workflow
 storage/               runtime uploads (gitignored; directories kept via .gitkeep)
 run.py                 WSGI entry point / dev server launcher
 ```

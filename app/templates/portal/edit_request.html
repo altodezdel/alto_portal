@@ -56,10 +56,10 @@
           <div class="form-group">
             <label for="export_format">{{ t('export_format') }}</label>
             <select id="export_format" name="export_format">
-              {% for fmt in ['PNG + PDF', 'PNG (Transparent)', 'PDF (Print Ready)', 'SVG + PNG', 'ZIP Bundle'] %}
-                <option value="{{ fmt }}" {{ 'selected' if payload.get('export_format') == fmt }}>{{ fmt }}</option>
+              {% for fmt, key in export_formats %}
+                <option value="{{ fmt }}" {{ 'selected' if payload.get('export_format') == fmt }}>{{ t(key) }}</option>
               {% endfor %}
-              {% if payload.get('export_format') and payload.get('export_format') not in ['PNG + PDF', 'PNG (Transparent)', 'PDF (Print Ready)', 'SVG + PNG', 'ZIP Bundle'] %}
+              {% if payload.get('export_format') and payload.get('export_format') not in export_formats|map(attribute=0)|list %}
                 <option value="{{ payload.get('export_format') }}" selected>{{ payload.get('export_format') }}</option>
               {% endif %}
             </select>

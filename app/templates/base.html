@@ -13,6 +13,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Alto Portal - secure service requests and deliverables for Alto Applications &amp; Algraphics.">
   <meta name="theme-color" content="#0b1220">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <title>{% block title %}Alto Portal{% endblock %}</title>
   <script>
     (function () {
@@ -40,7 +41,7 @@
           <span class="brand-mark" aria-hidden="true">A</span>
           <span class="brand-text">
             <span class="brand-name">Alto Portal</span>
-            <span class="brand-tag">Applications &amp; Algraphics</span>
+            <span class="brand-tag">Alto Applications &amp; Algraphics</span>
           </span>
         </a>
         <button class="icon-btn sidebar-close-mobile" type="button" data-sidebar-toggle data-sidebar-mobile aria-controls="app-sidebar" aria-expanded="false" aria-label="{{ t('close_menu') }}">
@@ -59,6 +60,14 @@
             <a class="nav-link {{ 'active' if request.endpoint == 'staff.audit' else '' }}" href="{{ url_for('staff.audit') }}" {% if request.endpoint == 'staff.audit' %}aria-current="page"{% endif %} title="{{ t('audit_log') }}">
               <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6"></path><path d="M9 17h4"></path></svg></span>
               <span class="nav-label">{{ t('audit_log') }}</span>
+            </a>
+            <a class="nav-link {{ 'active' if request.endpoint == 'staff.users' else '' }}" href="{{ url_for('staff.users') }}" {% if request.endpoint == 'staff.users' %}aria-current="page"{% endif %} title="{{ t('manage_users') }}">
+              <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><path d="M17 11.5a3 3 0 1 0 0-6"></path><path d="M17.5 14a5 5 0 0 1 4 5"></path></svg></span>
+              <span class="nav-label">{{ t('manage_users') }}</span>
+            </a>
+            <a class="nav-link {{ 'active' if request.endpoint in ['staff.services', 'staff.edit_service'] else '' }}" href="{{ url_for('staff.services') }}" {% if request.endpoint in ['staff.services', 'staff.edit_service'] %}aria-current="page"{% endif %} title="{{ t('manage_services') }}">
+              <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"></path><circle cx="18" cy="17" r="2"></circle></svg></span>
+              <span class="nav-label">{{ t('manage_services') }}</span>
             </a>
           {% endif %}
         {% elif current_user.is_authenticated %}

@@ -74,11 +74,9 @@
         <div class="form-group">
           <label for="export_format">{{ t('export_format') }}</label>
           <select id="export_format" name="export_format">
-            <option value="PNG + PDF">PNG + PDF</option>
-            <option value="PNG (Transparent)">PNG (Transparent)</option>
-            <option value="PDF (Print Ready)">PDF (Print Ready)</option>
-            <option value="SVG + PNG">SVG + PNG</option>
-            <option value="ZIP Bundle">ZIP Bundle</option>
+            {% for fmt, key in export_formats %}
+              <option value="{{ fmt }}">{{ t(key) }}</option>
+            {% endfor %}
           </select>
         </div>
       </div>

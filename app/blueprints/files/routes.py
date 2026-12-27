@@ -21,6 +21,7 @@ from ...models import RequestFile, ServiceRequest
 from ...security import safe_next_url
 from ...services.audit_service import log_audit
 from ...services.notification_service import notify, request_link, staff_user_ids
+from ...services.request_service import is_hidden_from_staff
 
 ALLOWED_EXTENSIONS = {
     "pdf",
@@ -93,7 +94,7 @@ def _stream_save_and_hash(file_storage, dest_path: Path, max_bytes: int) -> tupl
 @login_required
 def upload(request_id: int):
     req_obj = db.session.get(ServiceRequest, request_id)
-    if not req_obj:
+    if not req_obj or req_obj.status == "cancelled" or is_hidden_from_staff(req_obj.id):
         abort(404)
 
     kind = (request.form.get("kind") or "intake").strip().lower()

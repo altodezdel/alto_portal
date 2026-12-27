@@ -1,4 +1,7 @@
 import json
+import re
+import secrets
+import string
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -216,8 +219,8 @@ def edit_request(request_id: int):
             notify(
                 [req_obj.client_id],
                 "@notif_status_changed",
-            ref=req_obj.reference_code,
-            status="@status:" + req_obj.status,
+                ref=req_obj.reference_code,
+                status="@status:" + req_obj.status,
                 link=request_link(req_obj.id),
                 request_id=req_obj.id,
             )
@@ -287,3 +290,194 @@ def audit():
         ref_code=ref_code,
         limit=limit,
     )
+
+
+def _temporary_password() -> str:
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(14))
+
+
+@staff_bp.route("/users", methods=["GET", "POST"])
+@roles_required("admin")
+def users():
+    all_users = User.query.order_by(User.role, User.full_name).all()
+    if request.method == "POST":
+        full_name = (request.form.get("full_name") or "").strip()
+        email = (request.form.get("email") or "").strip().lower()
+        phone = (request.form.get("phone") or "").strip() or None
+        role = (request.form.get("role") or "").strip()
+        password = request.form.get("password") or ""
+
+        if len(full_name) < 2 or "@" not in email or role not in ("client", "staff", "admin"):
+            flash(t("msg_user_validation"), "error")
+            return render_template("staff/users.html", users=all_users), 400
+        if len(password) < 8:
+            flash(t("msg_user_password_short"), "error")
+            return render_template("staff/users.html", users=all_users), 400
+        if User.query.filter_by(email=email).first():
+            flash(t("msg_user_email_exists"), "warning")
+            return render_template("staff/users.html", users=all_users), 409
+
+        user = User(full_name=full_name, email=email, phone=phone, role=role, is_active=True)
+        user.set_password(password)
+        db.session.add(user)
+        db.session.flush()
+        log_audit(
+            "user.created",
+            actor_id=current_user.id,
+            meta={"user_id": user.id, "email": email, "role": role},
+        )
+        db.session.commit()
+        flash(t("user_created", email=email), "success")
+        return redirect(url_for("staff.users"))
+
+    return render_template("staff/users.html", users=all_users)
+
+
+@staff_bp.route("/users/<int:user_id>/update", methods=["POST"])
+@roles_required("admin")
+def update_user(user_id: int):
+    target = db.session.get(User, user_id)
+    if not target:
+        abort(404)
+
+    role = (request.form.get("role") or "").strip()
+    is_active = request.form.get("is_active") == "1"
+    reset_password = request.form.get("reset_password") == "1"
+
+    if role not in ("client", "staff", "admin"):
+        flash(t("msg_user_validation"), "error")
+        return redirect(url_for("staff.users"))
+
+    if target.id == current_user.id and (not is_active or role != "admin"):
+        flash(t("msg_user_self_lockout"), "error")
+        return redirect(url_for("staff.users"))
+    if not is_active and target.role == "admin" and User.query.filter_by(role="admin", is_active=True).count() <= 1:
+        flash(t("msg_user_self_lockout"), "error")
+        return redirect(url_for("staff.users"))
+
+    temp_password = None
+    if reset_password:
+        temp_password = _temporary_password()
+        target.set_password(temp_password)
+    target.role = role
+    target.is_active = is_active
+
+    log_audit(
+        "user.updated",
+        actor_id=current_user.id,
+        meta={
+            "user_id": target.id,
+            "email": target.email,
+            "role": role,
+            "is_active": is_active,
+            "password_reset": reset_password,
+        },
+    )
+    db.session.commit()
+    flash(t("user_updated", email=target.email), "success")
+    if temp_password:
+        flash(t("temp_password_generated", email=target.email, password=temp_password), "info")
+    return redirect(url_for("staff.users"))
+
+
+def _service_form_values(form):
+    brand = (form.get("brand") or "").strip()
+    slug = (form.get("slug") or "").strip().lower()
+    name = (form.get("name") or "").strip()
+    description = (form.get("description") or "").strip() or None
+    is_active = form.get("is_active") == "1"
+    try:
+        price = Decimal((form.get("base_price_tzs") or "0").strip())
+        if not price.is_finite() or price < 0:
+            raise InvalidOperation
+    except InvalidOperation:
+        price = None
+    try:
+        turnaround = int((form.get("turnaround_days") or "0").strip())
+    except ValueError:
+        turnaround = 0
+    return brand, slug, name, description, price, turnaround, is_active
+
+
+def _valid_service_form(brand, slug, name, price, turnaround) -> bool:
+    return (
+        brand in ("ALTO_APPLICATIONS", "ALGRAPHICS")
+        and bool(re.fullmatch(r"[a-z0-9-]{2,80}", slug))
+        and len(name) >= 2
+        and price is not None
+        and 1 <= turnaround <= 365
+    )
+
+
+@staff_bp.route("/services", methods=["GET", "POST"])
+@roles_required("admin")
+def services():
+    all_services = Service.query.order_by(Service.brand, Service.name).all()
+    if request.method == "POST":
+        brand, slug, name, description, price, turnaround, is_active = _service_form_values(request.form)
+        if not _valid_service_form(brand, slug, name, price, turnaround):
+            flash(t("msg_service_validation"), "error")
+            return render_template("staff/services.html", services=all_services), 400
+        if Service.query.filter_by(slug=slug).first():
+            flash(t("msg_service_slug_exists"), "warning")
+            return render_template("staff/services.html", services=all_services), 409
+
+        service = Service(
+            brand=brand,
+            slug=slug,
+            name=name,
+            description=description,
+            base_price_tzs=price,
+            turnaround_days=turnaround,
+            is_active=is_active,
+        )
+        db.session.add(service)
+        db.session.flush()
+        log_audit(
+            "service.created",
+            actor_id=current_user.id,
+            meta={"service_id": service.id, "slug": slug, "brand": brand},
+        )
+        db.session.commit()
+        flash(t("service_created", name=name), "success")
+        return redirect(url_for("staff.services"))
+
+    return render_template("staff/services.html", services=all_services)
+
+
+@staff_bp.route("/services/<int:service_id>/edit", methods=["POST"])
+@roles_required("admin")
+def edit_service(service_id: int):
+    service = db.session.get(Service, service_id)
+    if not service:
+        abort(404)
+
+    brand, slug, name, description, price, turnaround, is_active = _service_form_values(request.form)
+    if not _valid_service_form(brand, slug, name, price, turnaround):
+        flash(t("msg_service_validation"), "error")
+        return redirect(url_for("staff.services"))
+    if Service.query.filter(Service.slug == slug, Service.id != service.id).first():
+        flash(t("msg_service_slug_exists"), "warning")
+        return redirect(url_for("staff.services"))
+    # Brand determines which intake fields are parsed, so keep it stable once used.
+    if brand != service.brand and ServiceRequest.query.filter_by(service_id=service.id).first():
+        flash(t("msg_service_validation"), "error")
+        return redirect(url_for("staff.services"))
+
+    old_brand = service.brand
+    service.brand = brand
+    service.slug = slug
+    service.name = name
+    service.description = description
+    service.base_price_tzs = price
+    service.turnaround_days = turnaround
+    service.is_active = is_active
+    log_audit(
+        "service.updated",
+        actor_id=current_user.id,
+        meta={"service_id": service.id, "slug": slug, "brand": brand, "old_brand": old_brand},
+    )
+    db.session.commit()
+    flash(t("service_updated", name=name), "success")
+    return redirect(url_for("staff.services"))

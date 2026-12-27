@@ -1,10 +1,18 @@
+import hashlib
+
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from ...extensions import db
 from ...i18n import t
 from ...models import User
-from ...security import safe_next_url
+from ...security import (
+    clear_login_attempts,
+    login_attempt_key,
+    login_rate_limited,
+    record_failed_login,
+    safe_next_url,
+)
 from ...services.audit_service import log_audit
 from . import auth_bp
 
@@ -17,10 +25,19 @@ def login():
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
         password = request.form.get("password") or ""
+        rate_key = login_attempt_key(request.remote_addr or "", email)
+
+        if login_rate_limited(rate_key):
+            flash(t("msg_too_many_attempts"), "error")
+            return render_template("auth/login.html", mode="login"), 429
 
         user = User.query.filter_by(email=email).first()
         if not user or not user.check_password(password):
-            log_audit("auth.login_failed", meta={"email": email})
+            record_failed_login(rate_key)
+            log_audit(
+                "auth.login_failed",
+                meta={"email_hash": hashlib.sha256(email.encode("utf-8")).hexdigest()[:16]},
+            )
             db.session.commit()
             flash(t("msg_invalid_credentials"), "error")
             return render_template("auth/login.html", mode="login"), 401
@@ -29,6 +46,7 @@ def login():
             flash(t("msg_account_disabled"), "warning")
             return render_template("auth/login.html", mode="login"), 403
 
+        clear_login_attempts(rate_key)
         login_user(user)
         log_audit("auth.login_success", actor_id=user.id)
         db.session.commit()

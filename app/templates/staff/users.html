@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ t('users_title') }} - Alto Portal{% endblock %}
+{% block page_heading %}{{ t('manage_users') }}{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <p class="eyebrow">{{ t('administration') }}</p>
+        <h1 class="page-title">{{ t('users_title') }}</h1>
+        <p class="page-subtitle">{{ t('users_subtitle') }}</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-ghost" href="{{ url_for('staff.queue') }}">{{ t('back_to_queue') }}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ t('add_user') }}</h2>
+      </div>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('staff.users') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="new-full-name">{{ t('full_name') }}</label>
+            <input id="new-full-name" name="full_name" type="text" autocomplete="off" required>
+          </div>
+          <div class="form-group">
+            <label for="new-email">{{ t('email_address') }}</label>
+            <input id="new-email" name="email" type="email" autocomplete="off" required>
+          </div>
+          <div class="form-group">
+            <label for="new-phone">{{ t('phone_optional') }}</label>
+            <input id="new-phone" name="phone" type="tel" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="new-role">{{ t('role') }}</label>
+            <select id="new-role" name="role">
+              <option value="client">{{ t('role_client') }}</option>
+              <option value="staff">{{ t('role_staff') }}</option>
+              <option value="admin">{{ t('role_admin') }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="new-password">{{ t('password') }}</label>
+            <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{{ t('add_user') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ t('manage_users') }}</h2>
+        <p class="card-subtitle">{{ t('entries_shown', count=users|length, y='' if users|length == 1 else 'i') }}</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table-responsive">
+        <thead>
+          <tr>
+            <th>{{ t('full_name') }}</th>
+            <th>{{ t('email_address') }}</th>
+            <th>{{ t('created_at') }}</th>
+            <th>{{ t('status') }}</th>
+            <th>{{ t('edit') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td>{{ u.full_name }}{% if u.id == current_user.id %} <span class="pill pill-neutral">{{ t('you') }}</span>{% endif %}</td>
+              <td>{{ u.email }}</td>
+              <td>{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+              <td>
+                <span class="pill {{ 'pill-ready' if u.is_active else 'pill-cancelled' }}">{{ t('is_active') if u.is_active else t('inactive') }}</span>
+                <span class="pill pill-neutral">{{ t('role_' ~ u.role) }}</span>
+              </td>
+              <td>
+                <form method="post" action="{{ url_for('staff.update_user', user_id=u.id) }}" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <select name="role" aria-label="{{ t('status') }}">
+                    <option value="client" {{ 'selected' if u.role == 'client' }}>{{ t('role_client') }}</option>
+                    <option value="staff" {{ 'selected' if u.role == 'staff' }}>{{ t('role_staff') }}</option>
+                    <option value="admin" {{ 'selected' if u.role == 'admin' }}>{{ t('role_admin') }}</option>
+                  </select>
+                  <label style="display:inline-flex; align-items:center; gap:4px; margin:0 6px;">
+                    <input type="checkbox" name="is_active" value="1" {{ 'checked' if u.is_active }}>
+                    <span>{{ t('is_active') }}</span>
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:4px; margin:0 6px;">
+                    <input type="checkbox" name="reset_password" value="1">
+                    <span>{{ t('reset_password') }}</span>
+                  </label>
+                  <button class="btn btn-sm btn-primary" type="submit">{{ t('save_changes') }}</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5">{{ t('no_users') }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

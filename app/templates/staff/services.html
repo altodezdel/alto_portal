@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "components/status_badge.html" import brand_badge %}
+{% block title %}{{ t('services_title') }} - Alto Portal{% endblock %}
+{% block page_heading %}{{ t('manage_services') }}{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <p class="eyebrow">{{ t('administration') }}</p>
+        <h1 class="page-title">{{ t('services_title') }}</h1>
+        <p class="page-subtitle">{{ t('services_subtitle') }}</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-ghost" href="{{ url_for('staff.queue') }}">{{ t('back_to_queue') }}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ t('add_service') }}</h2>
+      </div>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('staff.services') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="svc-brand">{{ t('brand') }}</label>
+            <select id="svc-brand" name="brand">
+              <option value="ALTO_APPLICATIONS">{{ t('brand_alto') }}</option>
+              <option value="ALGRAPHICS">{{ t('brand_algraphics') }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="svc-slug">{{ t('service_slug') }}</label>
+            <input id="svc-slug" name="slug" type="text" pattern="[a-z0-9-]+" required>
+          </div>
+          <div class="form-group">
+            <label for="svc-name">{{ t('service_name') }}</label>
+            <input id="svc-name" name="name" type="text" required>
+          </div>
+          <div class="form-group">
+            <label for="svc-price">{{ t('base_price_tzs') }}</label>
+            <input id="svc-price" name="base_price_tzs" type="number" min="0" step="0.01" value="0.00">
+          </div>
+          <div class="form-group">
+            <label for="svc-days">{{ t('turnaround_days') }}</label>
+            <input id="svc-days" name="turnaround_days" type="number" min="1" max="365" value="3">
+          </div>
+          <div class="form-group">
+            <label for="svc-desc">{{ t('service_description') }}</label>
+            <textarea id="svc-desc" name="description" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label style="display:inline-flex; align-items:center; gap:6px;">
+              <input type="checkbox" name="is_active" value="1" checked>
+              <span>{{ t('is_active') }}</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{{ t('add_service') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ t('services_title') }}</h2>
+        <p class="card-subtitle">{{ t('entries_shown', count=services|length, y='' if services|length == 1 else 'i') }}</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table-responsive">
+        <thead>
+          <tr>
+            <th>{{ t('brand') }}</th>
+            <th>{{ t('service_name') }}</th>
+            <th>{{ t('service_slug') }}</th>
+            <th>{{ t('base_price_tzs') }}</th>
+            <th>{{ t('turnaround_days') }}</th>
+            <th>{{ t('status') }}</th>
+            <th>{{ t('edit_service') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in services %}
+            <tr>
+              <td>{{ brand_badge(s.brand) }}</td>
+              <td>{{ s.name }}</td>
+              <td><code>{{ s.slug }}</code></td>
+              <td>{{ s.base_price_tzs }}</td>
+              <td>{{ s.turnaround_days }}</td>
+              <td>
+                <span class="pill {{ 'pill-ready' if s.is_active else 'pill-cancelled' }}">{{ t('is_active') if s.is_active else t('inactive') }}</span>
+              </td>
+              <td>
+                <details>
+                  <summary class="btn-link">{{ t('edit') }}</summary>
+                  <form method="post" action="{{ url_for('staff.edit_service', service_id=s.id) }}" style="display:grid; gap:8px; min-width:220px; margin-top:8px;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select name="brand" aria-label="{{ t('brand') }}">
+                      <option value="ALTO_APPLICATIONS" {{ 'selected' if s.brand == 'ALTO_APPLICATIONS' }}>{{ t('brand_alto') }}</option>
+                      <option value="ALGRAPHICS" {{ 'selected' if s.brand == 'ALGRAPHICS' }}>{{ t('brand_algraphics') }}</option>
+                    </select>
+                    <input name="slug" value="{{ s.slug }}" aria-label="{{ t('service_slug') }}" required>
+                    <input name="name" value="{{ s.name }}" aria-label="{{ t('service_name') }}" required>
+                    <input name="base_price_tzs" type="number" min="0" step="0.01" value="{{ s.base_price_tzs }}" aria-label="{{ t('base_price_tzs') }}">
+                    <input name="turnaround_days" type="number" min="1" max="365" value="{{ s.turnaround_days }}" aria-label="{{ t('turnaround_days') }}">
+                    <textarea name="description" rows="2" aria-label="{{ t('service_description') }}">{{ s.description or '' }}</textarea>
+                    <label style="display:inline-flex; align-items:center; gap:6px;">
+                      <input type="checkbox" name="is_active" value="1" {{ 'checked' if s.is_active }}>
+                      <span>{{ t('is_active') }}</span>
+                    </label>
+                    <button class="btn btn-sm btn-primary" type="submit">{{ t('save_changes') }}</button>
+                  </form>
+                </details>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7">{{ t('no_services') }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

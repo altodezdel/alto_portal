@@ -12,6 +12,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Sign in to Alto Portal - Alto Applications &amp; Algraphics.">
   <meta name="theme-color" content="#0b1220">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <title>{{ t('create_account') if mode == 'register' else t('sign_in') }} - Alto Portal</title>
   <script>
     (function () {
